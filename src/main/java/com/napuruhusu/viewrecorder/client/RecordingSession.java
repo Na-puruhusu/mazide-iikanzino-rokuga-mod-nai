@@ -204,7 +204,7 @@ public final class RecordingSession {
                 bytes.write(chunk, 0, size);
             });
             try {
-                if (!STBImageWrite.stbi_write_jpg_to_func(callback, 0L, width, height, 3, out, jpegQuality)) {
+                if (STBImageWrite.stbi_write_jpg_to_func(callback, 0L, width, height, 3, out, jpegQuality) == 0) {
                     throw new IOException("JPEG encode failed");
                 }
             } finally {

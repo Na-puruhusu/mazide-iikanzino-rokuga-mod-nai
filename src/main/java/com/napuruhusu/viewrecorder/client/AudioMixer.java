@@ -1,8 +1,8 @@
 package com.napuruhusu.viewrecorder.client;
 
+import com.mojang.blaze3d.audio.OggAudioStream;
 import com.napuruhusu.viewrecorder.ViewRecorderMod;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.sounds.OggAudioStream;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 
