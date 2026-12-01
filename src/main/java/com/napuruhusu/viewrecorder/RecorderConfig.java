@@ -16,6 +16,8 @@ public final class RecorderConfig {
     public static final ForgeConfigSpec.ConfigValue<String> FFMPEG_PATH;
     public static final ForgeConfigSpec.BooleanValue AUTO_DOWNLOAD;
     public static final ForgeConfigSpec.BooleanValue RECORD_AUDIO;
+    public static final ForgeConfigSpec.BooleanValue CAPTURE_REAL_AUDIO;
+    public static final ForgeConfigSpec.IntValue RELAY_BUFFER_MS;
     public static final ForgeConfigSpec.BooleanValue SHOW_HUD_INDICATOR;
     public static final ForgeConfigSpec.ConfigValue<String> OUTPUT_DIR;
 
@@ -46,6 +48,11 @@ public final class RecorderConfig {
         b.push("audio");
         RECORD_AUDIO = b.comment("ゲーム音を録音して、動画に含める。")
                 .define("recordAudio", true);
+        CAPTURE_REAL_AUDIO = b.comment("マイクラが実際に鳴らしている音をそのまま録音する(OpenALループバック)。ゲーム起動時にサウンド経路を付け替えます。"
+                        + "音が出ない・途切れる場合は false にして再起動してください（その場合は再生記録からの再構成方式になります）。変更は再起動後に反映。")
+                .define("captureRealAudio", true);
+        RELAY_BUFFER_MS = b.comment("実音録音が有効なとき、音を出力デバイスへ中継するバッファ1つあたりの長さ(ms)。小さいほど遅延が減りますが、音が途切れやすくなります。")
+                .defineInRange("relayBufferMs", 20, 10, 50);
         b.pop();
 
         b.push("general");

@@ -102,10 +102,28 @@ public final class Recorder {
         }
         try {
             RecordingSession created = RecordingSession.create(mc, resolveOutputDir(mc), ready);
+
+            Component audioLabel;
+            if (!created.recordAudio()) {
+                audioLabel = Component.translatable("label.viewrecorder.audio_off");
+            } else if (AudioLoopback.isActive()) {
+                try {
+                    AudioCapture capture = new AudioCapture(created.startNanos(), created.audioPath());
+                    created.attachAudioCapture(capture);
+                    AudioLoopback.setTap(capture);
+                    audioLabel = Component.translatable("label.viewrecorder.audio_real");
+                } catch (IOException e) {
+                    ViewRecorderMod.LOGGER.error("[ViewRecorder] could not open the audio file", e);
+                    audioLabel = Component.translatable("label.viewrecorder.audio_reconstructed");
+                }
+            } else {
+                audioLabel = Component.translatable("label.viewrecorder.audio_reconstructed");
+            }
+
             session = created;
             titleTicks = 0;
             message(Component.translatable("message.viewrecorder.started",
-                    created.width(), created.height(), created.fps(), created.encoderLabel(),
+                    created.width(), created.height(), created.fps(), created.encoderLabel(), audioLabel,
                     ModKeyMappings.TOGGLE_RECORD.getTranslatedKeyMessage()));
         } catch (Exception e) {
             ViewRecorderMod.LOGGER.error("[ViewRecorder] could not start recording", e);
@@ -119,6 +137,7 @@ public final class Recorder {
         if (stopping == null) {
             return;
         }
+        AudioLoopback.setTap(null); // これ以降の音は動画に入れない
         stopping.stopCapture();
         Minecraft.getInstance().updateTitle();
         message(Component.translatable("message.viewrecorder.stopped"));
@@ -146,7 +165,9 @@ public final class Recorder {
             boolean hasAudio = false;
             if (s.recordAudio()) {
                 try {
-                    hasAudio = AudioMixer.mix(s);
+                    AudioCapture capture = s.audioCapture();
+                    // 実音を録音していればそれを使い、そうでなければ再生記録から再構成する
+                    hasAudio = capture != null ? capture.finish(s.durationNanos()) : AudioMixer.mix(s);
                 } catch (Throwable t) {
                     ViewRecorderMod.LOGGER.error("[ViewRecorder] audio mixing failed", t);
                 }
@@ -230,8 +251,8 @@ public final class Recorder {
     /** 効果音/BGMが再生されたときに呼ばれる（サウンドスレッドから）。 */
     public void onSoundPlayed(SoundInstance instance) {
         RecordingSession s = session;
-        if (s == null || !s.recordAudio() || instance == null) {
-            return;
+        if (s == null || !s.recordAudio() || s.audioCapture() != null || instance == null) {
+            return; // 実音を録音している間は、再生記録は不要
         }
         try {
             Sound sound = instance.getSound();

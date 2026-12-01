@@ -5,10 +5,13 @@
   "message.viewrecorder.downloading": "[View Recorder] Downloading ffmpeg... %s%%",
   "message.viewrecorder.ready": "[View Recorder] Ready. Encoder: %s. Press %s to start recording.",
   "message.viewrecorder.prepare_failed": "[View Recorder] Preparation failed: %s",
-  "message.viewrecorder.started": "[View Recorder] Recording started (%sx%s, %s fps, %s). Press %s to stop.",
+  "message.viewrecorder.started": "[View Recorder] Recording started (%sx%s, %s fps, %s, audio: %s). Press %s to stop.",
   "message.viewrecorder.stopped": "[View Recorder] Recording stopped. Finishing the video...",
   "message.viewrecorder.done": "[View Recorder] Saved: %s",
   "message.viewrecorder.dropped": "[View Recorder] The encoder could not keep up; %s frames were filled with the previous picture. Lower outputHeight or quality in the config.",
   "message.viewrecorder.failed": "[View Recorder] Failed: %s",
-  "message.viewrecorder.empty": "[View Recorder] No frames were captured."
+  "message.viewrecorder.empty": "[View Recorder] No frames were captured.",
+  "label.viewrecorder.audio_real": "real game audio",
+  "label.viewrecorder.audio_reconstructed": "reconstructed (real capture inactive)",
+  "label.viewrecorder.audio_off": "off"
 }

@@ -5,10 +5,13 @@
   "message.viewrecorder.downloading": "[View Recorder] ffmpeg をダウンロード中… %s%%",
   "message.viewrecorder.ready": "[View Recorder] 準備完了。エンコーダ: %s。%s キーで録画を開始できます。",
   "message.viewrecorder.prepare_failed": "[View Recorder] 準備に失敗しました: %s",
-  "message.viewrecorder.started": "[View Recorder] 録画を開始しました（%sx%s, %s fps, %s）。%s キーで停止します。",
+  "message.viewrecorder.started": "[View Recorder] 録画を開始しました（%sx%s, %s fps, %s, 音声: %s）。%s キーで停止します。",
   "message.viewrecorder.stopped": "[View Recorder] 録画を停止しました。動画を仕上げています…",
   "message.viewrecorder.done": "[View Recorder] 保存しました: %s",
   "message.viewrecorder.dropped": "[View Recorder] エンコードが追いつかず %s フレームを前の絵で補いました。設定で outputHeight を下げるか、品質を下げると改善します。",
   "message.viewrecorder.failed": "[View Recorder] 失敗しました: %s",
-  "message.viewrecorder.empty": "[View Recorder] フレームが1枚も記録されませんでした。"
+  "message.viewrecorder.empty": "[View Recorder] フレームが1枚も記録されませんでした。",
+  "label.viewrecorder.audio_real": "実音を直接録音",
+  "label.viewrecorder.audio_reconstructed": "再構成（実音の録音は無効）",
+  "label.viewrecorder.audio_off": "なし"
 }

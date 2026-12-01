@@ -54,6 +54,7 @@ public final class RecordingSession {
     private final List<ByteBuffer> allBuffers = new ArrayList<>();
     private final List<SoundRecord> sounds = Collections.synchronizedList(new ArrayList<>());
 
+    private volatile AudioCapture audioCapture;
     private long lastIndex = -1L;
     private long stopNanos;
     private volatile boolean stopped;
@@ -157,6 +158,15 @@ public final class RecordingSession {
 
     public void addSound(SoundRecord record) {
         sounds.add(record);
+    }
+
+    /** 実音録音(ループバック)を使う場合にセットする。 */
+    void attachAudioCapture(AudioCapture capture) {
+        this.audioCapture = capture;
+    }
+
+    AudioCapture audioCapture() {
+        return audioCapture;
     }
 
     /** 録画の終了(レンダースレッドから)。読み出し中のフレームを回収して書き込みを締める。 */
