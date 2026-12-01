@@ -45,10 +45,6 @@ public final class AudioLoopback {
         void accept(ByteBuffer pcm, int frames, long renderNanos);
     }
 
-    /** マイクラの {@code Library} に設定し直す値。 */
-    public record Swap(long device, long context) {
-    }
-
     private static volatile Relay relay;
     private static volatile Tap tap;
 
@@ -68,44 +64,59 @@ public final class AudioLoopback {
     // ---------------------------------------------------------------- 取り付け / 取り外し
 
     /**
-     * {@code Library.init} の直後に呼ぶ。成功したら、{@code Library} に設定し直すデバイスとコンテキストを返す。
-     * 失敗または無効設定のときはnull（このとき何も変更されていない）。
+     * {@code Library.init} の直後に呼ぶ。成功したら、{@code Library} のデバイスとコンテキストをループバック側に
+     * 付け替えてtrueを返す。失敗または無効設定のときはfalse（このとき何も変更されていない）。
+     *
+     * @param library 付け替え対象の {@code Library} インスタンス
      */
-    public static Swap install(long realDevice, long realContext, boolean hrtf) {
+    public static boolean install(Object library, boolean hrtf) {
         shutdown();
         try {
             if (!RecorderConfig.CAPTURE_REAL_AUDIO.get() || !RecorderConfig.RECORD_AUDIO.get()) {
-                return null;
+                return false;
             }
         } catch (Throwable t) {
-            return null; // 設定がまだ読み込まれていない場合など
+            return false; // 設定がまだ読み込まれていない場合など
+        }
+
+        final LibraryAccess access;
+        final long realDevice;
+        final long realContext;
+        try {
+            access = LibraryAccess.of(library);
+            realDevice = access.device();
+            realContext = access.context();
+        } catch (Throwable t) {
+            ViewRecorderMod.LOGGER.warn("[ViewRecorder] could not access the sound Library; using the fallback audio recorder: {}", t.toString());
+            return false;
         }
 
         long loopbackDevice = 0L;
         long loopbackContext = 0L;
         long playbackContext = 0L;
         boolean hrtfChanged = false;
+        boolean fieldsChanged = false;
         boolean committed = false;
         try {
             if (!ALC10.alcIsExtensionPresent(0L, "ALC_SOFT_loopback")) {
                 ViewRecorderMod.LOGGER.info("[ViewRecorder] ALC_SOFT_loopback is not supported; using the fallback audio recorder.");
-                return null;
+                return false;
             }
             if (!ALC10.alcIsExtensionPresent(realDevice, "ALC_EXT_thread_local_context")) {
                 ViewRecorderMod.LOGGER.info("[ViewRecorder] ALC_EXT_thread_local_context is not supported; using the fallback audio recorder.");
-                return null;
+                return false;
             }
 
             loopbackDevice = SOFTLoopback.alcLoopbackOpenDeviceSOFT((ByteBuffer) null);
             if (loopbackDevice == 0L) {
-                return null;
+                return false;
             }
             ALCCapabilities loopbackCaps = ALC.createCapabilities(loopbackDevice);
             if (!SOFTLoopback.alcIsRenderFormatSupportedSOFT(loopbackDevice, RATE,
                     SOFTLoopback.ALC_STEREO_SOFT, SOFTLoopback.ALC_SHORT_SOFT)) {
                 ViewRecorderMod.LOGGER.info("[ViewRecorder] loopback render format is not supported; using the fallback audio recorder.");
                 ALC10.alcCloseDevice(loopbackDevice);
-                return null;
+                return false;
             }
 
             int[] attributes = {
@@ -118,7 +129,7 @@ public final class AudioLoopback {
             loopbackContext = ALC10.alcCreateContext(loopbackDevice, attributes);
             if (loopbackContext == 0L) {
                 ALC10.alcCloseDevice(loopbackDevice);
-                return null;
+                return false;
             }
 
             // 再生側: 本来の出力デバイスに、中継専用のコンテキストを作る
@@ -126,7 +137,7 @@ public final class AudioLoopback {
             if (playbackContext == 0L) {
                 ALC10.alcDestroyContext(loopbackContext);
                 ALC10.alcCloseDevice(loopbackDevice);
-                return null;
+                return false;
             }
             // 取り出す音はすでにHRTF処理済みなので、出力デバイス側のHRTFは切る（二重処理を避ける）
             if (ALC10.alcIsExtensionPresent(realDevice, "ALC_SOFT_HRTF")) {
@@ -134,22 +145,28 @@ public final class AudioLoopback {
                 hrtfChanged = true;
             }
 
-            // ---- ここから付け替え（失敗しにくい処理のみ）----
+            Relay created = new Relay(realDevice, playbackContext, loopbackDevice);
+
+            // ---- ここから付け替え。元のコンテキストを壊すのは最後（それまでは巻き戻せる）----
             ALC10.alcMakeContextCurrent(loopbackContext);
             AL.createCapabilities(loopbackCaps);
             AL10.alEnable(AL_SOURCE_DISTANCE_MODEL); // バニラが元のコンテキストに行っていた設定
+            access.set(loopbackDevice, loopbackContext);
+            fieldsChanged = true;
             ALC10.alcDestroyContext(realContext);
             committed = true;
 
-            Relay created = new Relay(realDevice, playbackContext, loopbackDevice);
             relay = created;
             created.start();
             ViewRecorderMod.LOGGER.info("[ViewRecorder] real game audio capture is active (OpenAL loopback, {} Hz).", RATE);
-            return new Swap(loopbackDevice, loopbackContext);
+            return true;
         } catch (Throwable t) {
             ViewRecorderMod.LOGGER.error("[ViewRecorder] could not set up loopback audio; falling back to vanilla audio", t);
             if (!committed) {
                 try {
+                    if (fieldsChanged) {
+                        access.set(realDevice, realContext);
+                    }
                     if (hrtfChanged) {
                         SOFTHRTF.alcResetDeviceSOFT(realDevice,
                                 new int[]{SOFTHRTF.ALC_HRTF_SOFT, hrtf ? ALC10.ALC_TRUE : ALC10.ALC_FALSE, 0});
@@ -169,7 +186,7 @@ public final class AudioLoopback {
                     ViewRecorderMod.LOGGER.error("[ViewRecorder] rollback failed", rollbackError);
                 }
             }
-            return null;
+            return false;
         }
     }
 

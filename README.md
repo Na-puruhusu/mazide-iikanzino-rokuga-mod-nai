@@ -1,40 +1,66 @@
 # View Recorder (マイクラ視点録画mod)
 
-Minecraft **1.20.1 / Forge 47.4.28** 用のクライアント専用mod。プレイヤー視点を **キー1つで録画** できます。
+Minecraft **1.20.1 / Forge 47.4.28** 用のクライアント専用mod。プレイヤー視点を **キー1つで、ゲーム画面そのままの画質・音で録画** します。
 
 ## 使い方
 
 1. GitHub の **Actions → 最新の実行 → Artifacts** から `viewrecorder-jar` をダウンロードして解凍する。
 2. Forge 1.20.1 を導入した上で、`viewrecorder-1.0.0.jar` を `mods` フォルダに入れる（サーバー側には不要）。
-3. ゲーム内で **F9** を押すと録画開始、もう一度押すと停止。キーは「オプション → 操作設定 → View Recorder」で変更可能。
-4. 停止すると自動で書き出しが始まり、チャットに進捗・保存先が表示される。
+3. ゲーム内で **F9** を押す。
+   - **初回だけ**「録画の準備」が走ります（ffmpegの自動ダウンロード＋使えるエンコーダの確認。ダウンロードは約100〜200MB）。チャットに「準備完了」と出たら、もう一度 F9 で録画開始。
+   - 以降は F9 で開始/停止。キーは「オプション → 操作設定 → View Recorder」で変更可能。
+4. 停止すると数秒で仕上がり、チャットに保存先が表示されます。
 
-保存先（初期値）: `<ゲームフォルダ>/recordings/`
-- `viewrecorder-YYYYMMDD-HHMMSS.mp4` … 映像（ゲーム画面と同じ解像度）
-- `viewrecorder-YYYYMMDD-HHMMSS.wav` … ゲーム音
+保存先（初期値）: `<ゲームフォルダ>/recordings/viewrecorder-YYYYMMDD-HHMMSS.mp4`（映像＋音声が1つのMP4）
 
 録画中はウィンドウタイトルに `● REC mm:ss` が表示されます（動画には映りません）。
 
-## 仕組みと注意点
+## 画質・負荷の仕組み
 
-- **映像**: 描画が終わるたびに画面を読み取り、一時フォルダへJPEG保存（既定60fps）。停止後に一定fpsへ並べ直して、純JavaのH.264エンコーダ(JCodec)でMP4に書き出します。ffmpegなどの外部ソフトは不要です。
-  - 書き出しは実時間より **長くかかります**（高解像度・長時間ほど）。録画中の一時ファイルはゲームフォルダ内の `recordings/.frames-*` に置かれ、書き出し後に削除されます。
-  - PCやゲームの負荷でフレームが間に合わない場合は一部のフレームを飛ばしますが、動画の長さ・速度は実時間どおりになります。
-  - 録画中にウィンドウサイズを変えると（全画面切替含む）、サイズの違うフレームは記録されません。
-- **音声**: マイクラが実際に出力した音を直接取り込むのではなく、再生された効果音/BGMの記録から **音を再構成してミックス** します。タイミング・音量・ピッチ・距離減衰・左右の定位は再現しますが、実際の音と完全には一致しません（残響・ドップラー・ループ音の停止などは未対応）。
-  - 映像と音声は別ファイルです。動画編集ソフトで重ねるか、ffmpegなどで結合してください。
-    `ffmpeg -i video.mp4 -i audio.wav -c:v copy -c:a aac out.mp4`
+- **GPUエンコード**: NVIDIA(NVENC) / AMD(AMF) / Intel(QSV) を実際に試して使えるものを自動選択。どれも使えなければCPUのx264。録画中にリアルタイムでMP4へ書き出すので、**停止後の待ち時間はほぼありません**。
+- **ゲームを重くしない画面取得**: GPU側で縮小・上下反転し、非同期転送(PBO)で読み出します。
+- **一定fps(既定60)・実時間どおりの長さ**: 処理が間に合わないフレームは直前の絵で補い、映像と音声のずれを防ぎます。
+- **色**: BT.709で変換してタグ付けするので、再生ソフトで色がずれません。
+- **画質**: 既定は高画質(`quality=18`)。ほぼ無劣化にしたい場合は 14 に。
+
+## 音声（実音の直接録音）
+
+マイクラの音を、**実際に鳴っている音そのまま**（残響・距離減衰・HRTF・ループ音を含む）録音します。仕組み: ゲーム起動時にサウンドの出力先をOpenAL Softの「ループバックデバイス」へ付け替え、ミックスされた音を (1) 本来の出力デバイスへ再生しつつ (2) 録画中はファイルへ保存します。
+
+- 再生側の遅延が少し増えます（既定で約60ms）。`relayBufferMs` で調整できます。
+- 付け替えに失敗した場合は自動でバニラの動作に戻り、録音は「再生記録からの再構成方式」になります（開始メッセージの「音声:」で分かります）。
+- **音が出ない／途切れる場合**は、設定の `captureRealAudio = false` にしてゲームを再起動してください。
 
 ## 設定
 
-初回起動後に `config/viewrecorder-client.toml` が作られます（fps、JPEG画質、保存先、音声のON/OFF、画面左上の「REC」表示など）。
+初回起動後に `config/viewrecorder-client.toml` が作られます。
+
+| 項目 | 意味 |
+|---|---|
+| `video.fps` | フレームレート（既定60） |
+| `video.outputHeight` | 出力の高さ。0=ゲーム画面と同じ。4Kで重いときは 1440/1080 に |
+| `video.encoder` | auto / nvenc / amf / qsv / x264 |
+| `video.quality` | 小さいほど高画質（14〜23 が目安） |
+| `ffmpeg.ffmpegPath` / `autoDownloadFfmpeg` | 自前のffmpegを使う / 自動ダウンロードの有無 |
+| `audio.recordAudio` | 音声の録音 |
+| `audio.captureRealAudio` | 実音の直接録音（変更は再起動後に反映） |
+| `general.outputDir` | 保存先 |
+| `general.showHudIndicator` | 画面左上に「REC」を表示（動画にも映ります） |
+
+ffmpegは `<ゲームフォルダ>/viewrecorder/ffmpeg/` に保存されます。Windows/Linuxは自動取得に対応。macOSは `brew install ffmpeg` の上、PATHに置くか `ffmpegPath` を指定してください。
+
+## 注意
+
+- 録画中にウィンドウサイズを変えても動画のサイズは一定です（縦横比を保って黒帯が入ります）。
+- 4K/60fpsは負荷が大きいので、足りない場合は `outputHeight` を下げてください。
+- ffmpegはGPL/LGPLのビルドをダウンロードして別プロセスで使用します（modには同梱していません）。
 
 ## 開発
 
-- Java 17 / Forge MDK 1.20.1-47.4.28 / Gradle 8.1.1（`./gradlew` を使用）
-- ビルド: push すると GitHub Actions が `./gradlew build` を実行し、`build/libs/*.jar`（reobf済み）をartifactに保存します。
+- Java 17 / Forge MDK 1.20.1-47.4.28 / Gradle 8.1.1（`./gradlew` を使用）/ Mixin 0.8.5
+- push すると GitHub Actions が `./gradlew build` を実行し、`build/libs/*.jar`（reobf済み）をartifactに保存します。
 - リリース: `mod_version`（`gradle.properties`）を上げて `v1.0.0` のようなタグをpushすると、jarが添付されたReleaseが作られます。
 
 ## ライセンス
 
-MIT。MP4書き出しに [JCodec](https://github.com/jcodec/jcodec)（BSD-2-Clause）を同梱しています。
+MIT
