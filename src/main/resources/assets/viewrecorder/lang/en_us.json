@@ -13,5 +13,13 @@
   "message.viewrecorder.empty": "[View Recorder] No frames were captured.",
   "label.viewrecorder.audio_real": "real game audio",
   "label.viewrecorder.audio_reconstructed": "reconstructed (real capture inactive)",
-  "label.viewrecorder.audio_off": "off"
+  "label.viewrecorder.audio_off": "off",
+  "key.viewrecorder.settings": "Open Recording Settings",
+  "screen.viewrecorder.title": "View Recorder Settings",
+  "screen.viewrecorder.output_height": "Output Resolution",
+  "screen.viewrecorder.height_native": "Same as game window",
+  "screen.viewrecorder.height_value": "Height %sp",
+  "screen.viewrecorder.preview": "Current window %sx%s -> output %sx%s",
+  "screen.viewrecorder.note": "Saved immediately; applies from the next recording.",
+  "screen.viewrecorder.recording_note": "Recording in progress. This setting does not affect the current recording."
 }

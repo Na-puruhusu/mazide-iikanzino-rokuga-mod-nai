@@ -26,6 +26,12 @@ public final class ClientForgeEvents {
         while (ModKeyMappings.TOGGLE_RECORD.consumeClick()) {
             Recorder.get().toggle();
         }
+        while (ModKeyMappings.OPEN_SETTINGS.consumeClick()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null) {
+                mc.setScreen(new SettingsScreen(null));
+            }
+        }
         Recorder.get().onClientTick();
     }
 

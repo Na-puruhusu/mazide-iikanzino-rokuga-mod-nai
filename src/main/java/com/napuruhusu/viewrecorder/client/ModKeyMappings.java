@@ -14,6 +14,14 @@ public final class ModKeyMappings {
             GLFW.GLFW_KEY_F9,
             "key.categories.viewrecorder");
 
+    /** 録画設定画面を開く（初期キー: F8）。 */
+    public static final KeyMapping OPEN_SETTINGS = new KeyMapping(
+            "key.viewrecorder.settings",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_F8,
+            "key.categories.viewrecorder");
+
     private ModKeyMappings() {
     }
 }

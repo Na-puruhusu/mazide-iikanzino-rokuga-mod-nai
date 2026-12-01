@@ -12,6 +12,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         event.register(ModKeyMappings.TOGGLE_RECORD);
+        event.register(ModKeyMappings.OPEN_SETTINGS);
     }
 
     private ClientModEvents() {

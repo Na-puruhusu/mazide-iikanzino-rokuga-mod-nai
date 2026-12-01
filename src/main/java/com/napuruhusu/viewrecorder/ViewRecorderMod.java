@@ -22,6 +22,7 @@ public class ViewRecorderMod {
     public ViewRecorderMod() {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RecorderConfig.SPEC);
+            com.napuruhusu.viewrecorder.client.ClientInit.init();
         }
 
         // サーバー側にこのmodが無くても接続できる（クライアント専用mod）

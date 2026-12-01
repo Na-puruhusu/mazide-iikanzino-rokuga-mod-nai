@@ -13,5 +13,13 @@
   "message.viewrecorder.empty": "[View Recorder] フレームが1枚も記録されませんでした。",
   "label.viewrecorder.audio_real": "実音を直接録音",
   "label.viewrecorder.audio_reconstructed": "再構成（実音の録音は無効）",
-  "label.viewrecorder.audio_off": "なし"
+  "label.viewrecorder.audio_off": "なし",
+  "key.viewrecorder.settings": "録画設定を開く",
+  "screen.viewrecorder.title": "View Recorder 設定",
+  "screen.viewrecorder.output_height": "出力解像度",
+  "screen.viewrecorder.height_native": "ゲーム画面と同じ",
+  "screen.viewrecorder.height_value": "高さ %sp",
+  "screen.viewrecorder.preview": "現在のウィンドウ %sx%s → 出力 %sx%s",
+  "screen.viewrecorder.note": "変更はすぐ保存され、次の録画から反映されます。",
+  "screen.viewrecorder.recording_note": "録画中です。この設定は今回の録画には影響しません。"
 }
