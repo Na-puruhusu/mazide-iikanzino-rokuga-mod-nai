@@ -2,10 +2,13 @@ package com.napuruhusu.viewrecorder.client;
 
 import com.napuruhusu.viewrecorder.RecorderConfig;
 import com.napuruhusu.viewrecorder.ViewRecorderMod;
+import com.napuruhusu.viewrecorder.ffmpeg.FfmpegManager;
+import com.napuruhusu.viewrecorder.ffmpeg.VideoEncoder;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
@@ -13,12 +16,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.client.resources.sounds.Sound;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** 録画全体の制御（開始・停止・フレーム取得・音の記録）。クライアント専用。 */
+/** 録画全体の制御（準備・開始・停止・フレーム取得・音の記録）。クライアント専用。 */
 public final class Recorder {
     private static final Recorder INSTANCE = new Recorder();
 
@@ -28,6 +34,8 @@ public final class Recorder {
 
     private volatile RecordingSession session;
     private volatile ListenerState listener = new ListenerState(0, 0, 0, 0);
+    private volatile FfmpegManager.Prepared prepared;
+    private final AtomicBoolean preparing = new AtomicBoolean();
     private int titleTicks;
 
     private Recorder() {
@@ -45,16 +53,59 @@ public final class Recorder {
         }
     }
 
+    // ---------------------------------------------------------------- 準備（ffmpeg）
+
+    /** 初回のみ: ffmpegの用意とエンコーダの判定をバックグラウンドで行う。 */
+    private void beginPrepare(Minecraft mc) {
+        if (!preparing.compareAndSet(false, true)) {
+            message(Component.translatable("message.viewrecorder.preparing"));
+            return;
+        }
+        message(Component.translatable("message.viewrecorder.preparing"));
+
+        final String configuredPath = RecorderConfig.FFMPEG_PATH.get();
+        final boolean autoDownload = RecorderConfig.AUTO_DOWNLOAD.get();
+        final String encoder = RecorderConfig.ENCODER.get();
+        final int quality = RecorderConfig.QUALITY.get();
+        final String preset = RecorderConfig.X264_PRESET.get();
+        final int fps = RecorderConfig.FPS.get();
+        final Path cacheDir = mc.gameDirectory.toPath().resolve("viewrecorder").resolve("ffmpeg");
+
+        Thread thread = new Thread(() -> {
+            try {
+                FfmpegManager.Prepared result = FfmpegManager.prepare(configuredPath, cacheDir, autoDownload, encoder,
+                        quality, preset, fps,
+                        percent -> message(Component.translatable("message.viewrecorder.downloading", percent)),
+                        text -> ViewRecorderMod.LOGGER.info("[ViewRecorder] {}", text));
+                prepared = result;
+                message(Component.translatable("message.viewrecorder.ready", result.encoderLabel(),
+                        ModKeyMappings.TOGGLE_RECORD.getTranslatedKeyMessage()));
+            } catch (Throwable t) {
+                ViewRecorderMod.LOGGER.error("[ViewRecorder] ffmpeg preparation failed", t);
+                message(Component.translatable("message.viewrecorder.prepare_failed", String.valueOf(t.getMessage())));
+            } finally {
+                preparing.set(false);
+            }
+        }, "ViewRecorder-Prepare");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     // ---------------------------------------------------------------- 開始 / 停止
 
     private void start() {
         Minecraft mc = Minecraft.getInstance();
+        FfmpegManager.Prepared ready = prepared;
+        if (ready == null) {
+            beginPrepare(mc);
+            return;
+        }
         try {
-            RecordingSession created = RecordingSession.create(mc, resolveOutputDir(mc));
+            RecordingSession created = RecordingSession.create(mc, resolveOutputDir(mc), ready);
             session = created;
             titleTicks = 0;
             message(Component.translatable("message.viewrecorder.started",
-                    created.width(), created.height(), created.fps(),
+                    created.width(), created.height(), created.fps(), created.encoderLabel(),
                     ModKeyMappings.TOGGLE_RECORD.getTranslatedKeyMessage()));
         } catch (Exception e) {
             ViewRecorderMod.LOGGER.error("[ViewRecorder] could not start recording", e);
@@ -77,28 +128,59 @@ public final class Recorder {
         thread.start();
     }
 
-    /** バックグラウンドで、保存の完了待ち→MP4書き出し→音声ミックス→後始末を行う。 */
+    /** バックグラウンドで、エンコード完了待ち→音声ミックス→mux→後始末を行う。 */
     private void finish(RecordingSession s) {
         try {
-            s.awaitFrameWriters();
-            s.releaseNativeMemory();
-
-            if (s.frameTimes().isEmpty()) {
+            boolean encoded = s.awaitEncoder();
+            if (!s.hasFrames()) {
                 message(Component.translatable("message.viewrecorder.empty"));
                 return;
             }
+            if (!encoded) {
+                ViewRecorderMod.LOGGER.error("[ViewRecorder] ffmpeg failed:\n{}", s.encoderLog());
+                String reason = s.hasFailed() ? s.failureMessage() : s.encoderLog();
+                message(Component.translatable("message.viewrecorder.failed", reason));
+                return;
+            }
 
-            VideoWriter.write(s, percent -> message(Component.translatable("message.viewrecorder.progress", percent)));
+            boolean hasAudio = false;
+            if (s.recordAudio()) {
+                try {
+                    hasAudio = AudioMixer.mix(s);
+                } catch (Throwable t) {
+                    ViewRecorderMod.LOGGER.error("[ViewRecorder] audio mixing failed", t);
+                }
+            }
+
+            boolean muxed = false;
+            if (hasAudio) {
+                muxed = VideoEncoder.mux(s.ffmpegPath(), s.tempVideoPath(), s.audioPath(), s.videoPath(), 300);
+                if (!muxed) {
+                    ViewRecorderMod.LOGGER.error("[ViewRecorder] could not mux audio; saving video only");
+                }
+            }
+            if (!muxed) {
+                Files.move(s.tempVideoPath(), s.videoPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+
             message(Component.translatable("message.viewrecorder.done", s.videoPath().toAbsolutePath().toString()));
-
-            if (s.recordAudio() && AudioMixer.mix(s)) {
-                message(Component.translatable("message.viewrecorder.done_audio", s.audioPath().toAbsolutePath().toString()));
+            if (s.droppedFrames() > 0) {
+                message(Component.translatable("message.viewrecorder.dropped", s.droppedFrames()));
             }
         } catch (Throwable t) {
             ViewRecorderMod.LOGGER.error("[ViewRecorder] failed to finish recording", t);
             message(Component.translatable("message.viewrecorder.failed", String.valueOf(t.getMessage())));
         } finally {
-            s.cleanup();
+            deleteQuietly(s.tempVideoPath());
+            deleteQuietly(s.audioPath());
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+            // 削除に失敗しても致命的ではない
         }
     }
 
@@ -115,6 +197,10 @@ public final class Recorder {
     public void onClientTick() {
         RecordingSession s = session;
         if (s == null) {
+            return;
+        }
+        if (s.hasFailed()) {
+            stop(); // ffmpegが落ちた等。ここまでの分を整理して終了する
             return;
         }
         // 録画中はウィンドウタイトルに経過時間を表示（動画には映らない）
@@ -139,7 +225,7 @@ public final class Recorder {
         s.captureFrame(mc);
     }
 
-    // ---------------------------------------------------------------- 音の記録
+    // ---------------------------------------------------------------- 音の記録（再構成方式）
 
     /** 効果音/BGMが再生されたときに呼ばれる（サウンドスレッドから）。 */
     public void onSoundPlayed(SoundInstance instance) {

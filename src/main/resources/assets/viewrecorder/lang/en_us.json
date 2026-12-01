@@ -1,12 +1,14 @@
 {
   "key.categories.viewrecorder": "View Recorder",
   "key.viewrecorder.toggle": "Start / Stop Recording",
-  "message.viewrecorder.started": "[View Recorder] Recording started (%sx%s, %s fps). Press %s to stop.",
-  "message.viewrecorder.stopped": "[View Recorder] Recording stopped. Encoding the video...",
-  "message.viewrecorder.progress": "[View Recorder] Encoding... %s%%",
+  "message.viewrecorder.preparing": "[View Recorder] Preparing (first time only: getting ffmpeg and checking encoders). Please wait for the ready message.",
+  "message.viewrecorder.downloading": "[View Recorder] Downloading ffmpeg... %s%%",
+  "message.viewrecorder.ready": "[View Recorder] Ready. Encoder: %s. Press %s to start recording.",
+  "message.viewrecorder.prepare_failed": "[View Recorder] Preparation failed: %s",
+  "message.viewrecorder.started": "[View Recorder] Recording started (%sx%s, %s fps, %s). Press %s to stop.",
+  "message.viewrecorder.stopped": "[View Recorder] Recording stopped. Finishing the video...",
   "message.viewrecorder.done": "[View Recorder] Saved: %s",
-  "message.viewrecorder.done_audio": "[View Recorder] Saved audio: %s",
+  "message.viewrecorder.dropped": "[View Recorder] The encoder could not keep up; %s frames were filled with the previous picture. Lower outputHeight or quality in the config.",
   "message.viewrecorder.failed": "[View Recorder] Failed: %s",
-  "message.viewrecorder.resized": "[View Recorder] The window size changed. Frames with a different size are skipped.",
   "message.viewrecorder.empty": "[View Recorder] No frames were captured."
 }

@@ -43,20 +43,12 @@ minecraft {
     }
 }
 
-// JCodec (pure Java H.264/MP4 encoder) is bundled into the mod jar.
-configurations {
-    shade
-}
-
 repositories {
     mavenCentral()
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-
-    implementation "org.jcodec:jcodec:${jcodec_version}"
-    shade "org.jcodec:jcodec:${jcodec_version}"
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -81,14 +73,6 @@ tasks.named('processResources', ProcessResources).configure {
 }
 
 tasks.named('jar', Jar).configure {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-
-    // shade JCodec classes into the mod jar
-    from {
-        configurations.shade.collect { it.isDirectory() ? it : zipTree(it) }
-    }
-    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class'
-
     manifest.attributes([
             'Specification-Title'     : mod_id,
             'Specification-Vendor'    : mod_authors,

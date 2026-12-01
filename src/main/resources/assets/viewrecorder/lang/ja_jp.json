@@ -1,12 +1,14 @@
 {
   "key.categories.viewrecorder": "View Recorder",
   "key.viewrecorder.toggle": "録画の開始 / 停止",
-  "message.viewrecorder.started": "[View Recorder] 録画を開始しました（%sx%s, %s fps）。%s キーで停止します。",
-  "message.viewrecorder.stopped": "[View Recorder] 録画を停止しました。動画を書き出しています…",
-  "message.viewrecorder.progress": "[View Recorder] 書き出し中… %s%%",
+  "message.viewrecorder.preparing": "[View Recorder] 録画の準備をしています（初回のみ ffmpeg の用意とエンコーダの確認を行います）。完了の通知が出るまでお待ちください。",
+  "message.viewrecorder.downloading": "[View Recorder] ffmpeg をダウンロード中… %s%%",
+  "message.viewrecorder.ready": "[View Recorder] 準備完了。エンコーダ: %s。%s キーで録画を開始できます。",
+  "message.viewrecorder.prepare_failed": "[View Recorder] 準備に失敗しました: %s",
+  "message.viewrecorder.started": "[View Recorder] 録画を開始しました（%sx%s, %s fps, %s）。%s キーで停止します。",
+  "message.viewrecorder.stopped": "[View Recorder] 録画を停止しました。動画を仕上げています…",
   "message.viewrecorder.done": "[View Recorder] 保存しました: %s",
-  "message.viewrecorder.done_audio": "[View Recorder] 音声を保存しました: %s",
+  "message.viewrecorder.dropped": "[View Recorder] エンコードが追いつかず %s フレームを前の絵で補いました。設定で outputHeight を下げるか、品質を下げると改善します。",
   "message.viewrecorder.failed": "[View Recorder] 失敗しました: %s",
-  "message.viewrecorder.resized": "[View Recorder] ウィンドウサイズが変わったため、サイズの違うフレームは記録されません。",
   "message.viewrecorder.empty": "[View Recorder] フレームが1枚も記録されませんでした。"
 }
