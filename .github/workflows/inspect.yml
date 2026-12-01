@@ -1,0 +1,23 @@
+name: Inspect
+on:
+  push:
+    branches: [ inspect ]
+  workflow_dispatch:
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: chmod +x gradlew && ./gradlew build --no-daemon -q
+      - name: Jar contents
+        run: |
+          JAR=$(ls build/libs/*.jar | head -1); echo "JAR=$JAR"
+          unzip -l "$JAR" | grep -v "/$" | awk '{print $4}' | head -60
+          echo "#### refmap"; unzip -p "$JAR" viewrecorder.refmap.json
+          echo "#### mixins.json"; unzip -p "$JAR" viewrecorder.mixins.json
+          echo "#### mods.toml"; unzip -p "$JAR" META-INF/mods.toml
+          echo "#### MANIFEST"; unzip -p "$JAR" META-INF/MANIFEST.MF
