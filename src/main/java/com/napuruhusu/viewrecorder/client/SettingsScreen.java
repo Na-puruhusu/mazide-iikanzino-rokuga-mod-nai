@@ -40,10 +40,20 @@ public final class SettingsScreen extends Screen {
         int centerX = this.width / 2;
         int centerY = this.height / 2;
 
+        addRenderableWidget(CycleButton.<String>builder(SettingsScreen::chromaLabel)
+                .withValues(List.of("444", "420"))
+                .withInitialValue(RecorderConfig.CHROMA.get())
+                .create(centerX - 110, centerY - 28, 220, 20,
+                        Component.translatable("screen.viewrecorder.chroma"),
+                        (button, value) -> {
+                            RecorderConfig.CHROMA.set(value);
+                            RecorderConfig.CHROMA.save();
+                        }));
+
         addRenderableWidget(CycleButton.<Integer>builder(SettingsScreen::heightLabel)
                 .withValues(values)
                 .withInitialValue(selectedHeight)
-                .create(centerX - 110, centerY - 30, 220, 20,
+                .create(centerX - 110, centerY - 52, 220, 20,
                         Component.translatable("screen.viewrecorder.output_height"),
                         (button, value) -> {
                             selectedHeight = value;
@@ -52,8 +62,13 @@ public final class SettingsScreen extends Screen {
                         }));
 
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
-                .bounds(centerX - 100, centerY + 50, 200, 20)
+                .bounds(centerX - 100, centerY + 72, 200, 20)
                 .build());
+    }
+
+    private static Component chromaLabel(String value) {
+        return Component.translatable("444".equals(value)
+                ? "screen.viewrecorder.chroma_444" : "screen.viewrecorder.chroma_420");
     }
 
     private static Component heightLabel(int height) {
@@ -65,7 +80,7 @@ public final class SettingsScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, this.height / 2 - 70, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, this.height / 2 - 76, 0xFFFFFF);
         super.render(graphics, mouseX, mouseY, partialTick);
 
         int centerX = this.width / 2;
@@ -80,13 +95,15 @@ public final class SettingsScreen extends Screen {
         int outputHeight = Math.max(16, ((int) Math.round(sourceHeight * scale)) & ~1);
         graphics.drawCenteredString(this.font,
                 Component.translatable("screen.viewrecorder.preview", sourceWidth, sourceHeight, outputWidth, outputHeight),
-                centerX, centerY - 2, 0xA0A0A0);
+                centerX, centerY + 0, 0xA0A0A0);
 
         graphics.drawCenteredString(this.font, Component.translatable("screen.viewrecorder.note"),
                 centerX, centerY + 14, 0x808080);
+        graphics.drawCenteredString(this.font, Component.translatable("screen.viewrecorder.chroma_note"),
+                centerX, centerY + 28, 0x808080);
         if (Recorder.get().isRecording()) {
             graphics.drawCenteredString(this.font, Component.translatable("screen.viewrecorder.recording_note"),
-                    centerX, centerY + 28, 0xFFAA00);
+                    centerX, centerY + 46, 0xFFAA00);
         }
     }
 

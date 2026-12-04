@@ -11,6 +11,7 @@ public final class RecorderConfig {
     public static final ForgeConfigSpec.IntValue FPS;
     public static final ForgeConfigSpec.IntValue OUTPUT_HEIGHT;
     public static final ForgeConfigSpec.ConfigValue<String> ENCODER;
+    public static final ForgeConfigSpec.ConfigValue<String> CHROMA;
     public static final ForgeConfigSpec.IntValue QUALITY;
     public static final ForgeConfigSpec.ConfigValue<String> X264_PRESET;
     public static final ForgeConfigSpec.ConfigValue<String> FFMPEG_PATH;
@@ -31,6 +32,9 @@ public final class RecorderConfig {
                 .defineInRange("outputHeight", 0, 0, 4320);
         ENCODER = b.comment("エンコーダ。auto=使えるGPUエンコーダを自動選択(NVENC→AMF→QSV→x264)。nvenc/amf/qsv/x264で固定も可。")
                 .defineInList("encoder", "auto", List.of("auto", "nvenc", "amf", "qsv", "x264"));
+        CHROMA = b.comment("色情報の方式。444=色を間引かない(色のにじみなし・推奨。NVENC/x264のみ対応。ブラウザ/Discord/一部の編集ソフトでは再生できないことがあります)。"
+                        + "420=一般的な方式(どこでも再生できるが、赤や白の輪郭に色のにじみが出る)。")
+                .defineInList("chroma", "444", List.of("444", "420"));
         QUALITY = b.comment("画質(小さいほど高画質・大容量)。14=ほぼ劣化なし / 18=高画質(標準) / 23=軽量。")
                 .defineInRange("quality", 18, 10, 35);
         X264_PRESET = b.comment("x264(CPUエンコード)使用時のプリセット。遅いほど高圧縮ですがCPU負荷が上がります。")

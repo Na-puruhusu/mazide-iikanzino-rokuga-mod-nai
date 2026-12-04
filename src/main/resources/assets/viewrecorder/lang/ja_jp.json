@@ -21,5 +21,9 @@
   "screen.viewrecorder.height_value": "高さ %sp",
   "screen.viewrecorder.preview": "現在のウィンドウ %sx%s → 出力 %sx%s",
   "screen.viewrecorder.note": "変更はすぐ保存され、次の録画から反映されます。",
-  "screen.viewrecorder.recording_note": "録画中です。この設定は今回の録画には影響しません。"
+  "screen.viewrecorder.recording_note": "録画中です。この設定は今回の録画には影響しません。",
+  "screen.viewrecorder.chroma": "色の方式",
+  "screen.viewrecorder.chroma_444": "4:4:4（色のにじみなし）",
+  "screen.viewrecorder.chroma_420": "4:2:0（どこでも再生可）",
+  "screen.viewrecorder.chroma_note": "4:4:4はブラウザ・Discord・一部の編集ソフトで再生できないことがあります。"
 }

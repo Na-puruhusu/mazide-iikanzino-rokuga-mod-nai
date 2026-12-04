@@ -21,5 +21,9 @@
   "screen.viewrecorder.height_value": "Height %sp",
   "screen.viewrecorder.preview": "Current window %sx%s -> output %sx%s",
   "screen.viewrecorder.note": "Saved immediately; applies from the next recording.",
-  "screen.viewrecorder.recording_note": "Recording in progress. This setting does not affect the current recording."
+  "screen.viewrecorder.recording_note": "Recording in progress. This setting does not affect the current recording.",
+  "screen.viewrecorder.chroma": "Color Format",
+  "screen.viewrecorder.chroma_444": "4:4:4 (no color bleeding)",
+  "screen.viewrecorder.chroma_420": "4:2:0 (plays anywhere)",
+  "screen.viewrecorder.chroma_note": "4:4:4 may not play in browsers, Discord or some editors."
 }

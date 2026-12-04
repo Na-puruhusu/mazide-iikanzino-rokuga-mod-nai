@@ -102,7 +102,7 @@ public final class RecordingSession {
         try {
             createdCapturer = new FrameCapturer(width, height);
             EncoderProfile profile = EncoderProfile.of(prepared.encoderId(),
-                    RecorderConfig.QUALITY.get(), RecorderConfig.X264_PRESET.get(), fps);
+                    RecorderConfig.QUALITY.get(), RecorderConfig.X264_PRESET.get(), fps, prepared.chroma444());
             createdEncoder = VideoEncoder.start(prepared.ffmpeg(), profile, width, height, fps, tempVideoPath);
         } catch (Throwable t) {
             if (createdCapturer != null) {

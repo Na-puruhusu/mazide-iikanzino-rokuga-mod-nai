@@ -46,7 +46,7 @@ public final class VideoEncoder {
         cmd.addAll(List.of("-y", "-hide_banner", "-loglevel", "warning", "-nostats"));
         cmd.addAll(List.of("-f", "rawvideo", "-pix_fmt", "bgr0",
                 "-video_size", width + "x" + height, "-framerate", String.valueOf(fps), "-i", "pipe:0"));
-        cmd.addAll(EncoderProfile.COLOR_FILTER);
+        cmd.addAll(profile.filterArgs());
         cmd.addAll(profile.codecArgs());
         cmd.addAll(List.of("-movflags", "+faststart", out.toString()));
 

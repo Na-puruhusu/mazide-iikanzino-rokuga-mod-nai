@@ -27,7 +27,7 @@ import java.util.zip.ZipInputStream;
  */
 public final class FfmpegManager {
     /** 準備が済んだ結果。 */
-    public record Prepared(Path ffmpeg, String encoderId, String encoderLabel) {
+    public record Prepared(Path ffmpeg, String encoderId, String encoderLabel, boolean chroma444) {
     }
 
     private static final String BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/";
@@ -44,6 +44,7 @@ public final class FfmpegManager {
      * @param cacheDir       自動ダウンロードの保存先
      * @param allowDownload  見つからない場合に自動ダウンロードするか
      * @param encoderChoice  "auto" / "nvenc" / "amf" / "qsv" / "x264"
+     * @param chroma444      4:4:4(色のにじみなし)で録画するか。falseなら4:2:0(互換性重視)
      * @param quality        画質
      * @param x264Preset     x264のプリセット
      * @param fps            フレームレート
@@ -51,7 +52,7 @@ public final class FfmpegManager {
      * @param log            ログ出力先
      */
     public static Prepared prepare(String configuredPath, Path cacheDir, boolean allowDownload, String encoderChoice,
-                                   int quality, String x264Preset, int fps,
+                                   boolean chroma444, int quality, String x264Preset, int fps,
                                    IntConsumer downloadPercent, Consumer<String> log) throws IOException, InterruptedException {
         Path ffmpeg = locate(configuredPath, cacheDir, log);
         if (ffmpeg == null) {
@@ -61,21 +62,14 @@ public final class FfmpegManager {
             ffmpeg = download(cacheDir, downloadPercent, log);
         }
 
-        List<String> order = new ArrayList<>();
-        if (!"auto".equals(encoderChoice)) {
-            order.add(encoderChoice);
-        }
-        for (String id : EncoderProfile.AUTO_ORDER) {
-            if (!order.contains(id)) {
-                order.add(id);
-            }
-        }
-        for (String id : order) {
-            EncoderProfile profile = EncoderProfile.of(id, quality, x264Preset, fps);
+        for (String id : EncoderProfile.candidates(encoderChoice, chroma444)) {
+            EncoderProfile profile = EncoderProfile.of(id, quality, x264Preset, fps, chroma444);
             boolean ok = probe(ffmpeg, profile);
-            log.accept("encoder probe: " + profile.id() + " -> " + (ok ? "OK" : "unavailable"));
+            log.accept("encoder probe: " + profile.id() + (profile.chroma444() ? " (4:4:4)" : " (4:2:0)")
+                    + " -> " + (ok ? "OK" : "unavailable"));
             if (ok) {
-                return new Prepared(ffmpeg, profile.id(), profile.label());
+                String label = profile.label() + (profile.chroma444() ? " 4:4:4" : " 4:2:0");
+                return new Prepared(ffmpeg, profile.id(), label, profile.chroma444());
             }
         }
         throw new IOException("使用できるH.264エンコーダがありません（ffmpegの構成を確認してください）。");
@@ -86,7 +80,7 @@ public final class FfmpegManager {
         List<String> cmd = new ArrayList<>();
         cmd.add(ffmpeg.toString());
         cmd.addAll(List.of("-hide_banner", "-loglevel", "error", "-f", "lavfi",
-                "-i", "color=black:s=320x240:r=30:d=0.4", "-vf", "format=yuv420p"));
+                "-i", "color=black:s=320x240:r=30:d=0.4", "-vf", "format=" + profile.pixelFormat()));
         cmd.addAll(profile.codecArgs());
         cmd.addAll(List.of("-frames:v", "8", "-f", "null", "-"));
         try {

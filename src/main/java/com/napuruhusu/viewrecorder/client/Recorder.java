@@ -35,6 +35,8 @@ public final class Recorder {
     private volatile RecordingSession session;
     private volatile ListenerState listener = new ListenerState(0, 0, 0, 0);
     private volatile FfmpegManager.Prepared prepared;
+    /** prepared を作ったときの設定（encoder/chroma）。変わっていたら作り直す。 */
+    private volatile String preparedKey = "";
     private final AtomicBoolean preparing = new AtomicBoolean();
     private int titleTicks;
 
@@ -55,7 +57,11 @@ public final class Recorder {
 
     // ---------------------------------------------------------------- 準備（ffmpeg）
 
-    /** 初回のみ: ffmpegの用意とエンコーダの判定をバックグラウンドで行う。 */
+    private static String currentKey() {
+        return RecorderConfig.ENCODER.get() + "/" + RecorderConfig.CHROMA.get();
+    }
+
+    /** ffmpegの用意とエンコーダの判定をバックグラウンドで行う（初回と、エンコーダ/色方式の設定を変えたとき）。 */
     private void beginPrepare(Minecraft mc) {
         if (!preparing.compareAndSet(false, true)) {
             message(Component.translatable("message.viewrecorder.preparing"));
@@ -66,6 +72,8 @@ public final class Recorder {
         final String configuredPath = RecorderConfig.FFMPEG_PATH.get();
         final boolean autoDownload = RecorderConfig.AUTO_DOWNLOAD.get();
         final String encoder = RecorderConfig.ENCODER.get();
+        final boolean chroma444 = "444".equals(RecorderConfig.CHROMA.get());
+        final String key = currentKey();
         final int quality = RecorderConfig.QUALITY.get();
         final String preset = RecorderConfig.X264_PRESET.get();
         final int fps = RecorderConfig.FPS.get();
@@ -74,10 +82,11 @@ public final class Recorder {
         Thread thread = new Thread(() -> {
             try {
                 FfmpegManager.Prepared result = FfmpegManager.prepare(configuredPath, cacheDir, autoDownload, encoder,
-                        quality, preset, fps,
+                        chroma444, quality, preset, fps,
                         percent -> message(Component.translatable("message.viewrecorder.downloading", percent)),
                         text -> ViewRecorderMod.LOGGER.info("[ViewRecorder] {}", text));
                 prepared = result;
+                preparedKey = key;
                 message(Component.translatable("message.viewrecorder.ready", result.encoderLabel(),
                         ModKeyMappings.TOGGLE_RECORD.getTranslatedKeyMessage()));
             } catch (Throwable t) {
@@ -96,7 +105,7 @@ public final class Recorder {
     private void start() {
         Minecraft mc = Minecraft.getInstance();
         FfmpegManager.Prepared ready = prepared;
-        if (ready == null) {
+        if (ready == null || !currentKey().equals(preparedKey)) {
             beginPrepare(mc);
             return;
         }
